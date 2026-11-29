@@ -8,9 +8,9 @@ EXIT_FILE_CORRUPT=4
 EXIT_QEMU_FAIL=5
 EXIT_INVALID_PARAM=6
 LOCAL_VERSION="202610181300"
-REMOTE_VERSION_URL="https://raw.githubusercontent.com/Liuhao20081209/termux-qemu-tool/main/version"
-REMOTE_SHA256_URL="https://raw.githubusercontent.com/Liuhao20081209/termux-qemu-tool/main/sha256sum.txt"
-REMOTE_SCRIPT_URL="https://raw.githubusercontent.com/Liuhao20081209/termux-qemu-tool/main/termux-qemu-tool.sh"
+REMOTE_VERSION_URL="https://raw.githubusercontent.com/whoishow/termux-qemu-tool/main/version"
+REMOTE_SHA256_URL="https://raw.githubusercontent.com/whoishow/termux-qemu-tool/main/sha256sum.txt"
+REMOTE_SCRIPT_URL="https://raw.githubusercontent.com/whoishow/termux-qemu-tool/main/termux-qemu-tool.sh"
 STORAGE_ROOT="/storage/emulated/0"
 
 CONF_DIR="$HOME/config"
@@ -1075,7 +1075,7 @@ VNC:$VNC_LISTEN_ADDR:$VNC_DISPLAY 网络:$NET_MODE SSH端口:$SSH_FORWARD_PORT" 
         C) check_qcow2 ;;
         R) view_log ;;
         RUN) start_vm ;;
-        ABOUT) termux-open https://github.com/Liuhao20081209/termux-qemu-tool ;;
+        ABOUT) termux-open https://github.com/whoishow/termux-qemu-tool ;;
         EXIT) clear;exit $EXIT_OK ;;
        
         esac
