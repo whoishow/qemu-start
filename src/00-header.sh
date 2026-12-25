@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# termux-qemu-tool.sh
+# 由 build.sh 从 src/*.sh 生成；请修改 src/ 中的源文件后重新构建。
+# 跨平台 QEMU 图形化虚拟机管理器：Termux / Linux / macOS / Windows(Git Bash)
+
+APP_NAME="QEMU VM Manager"
+APP_VERSION="2.0.0"
+LOCAL_VERSION="2026122501"
+REMOTE_BASE_URL="${QEMU_MANAGER_REMOTE_BASE:-https://raw.githubusercontent.com/whoishow/qemu-start/main}"
+REMOTE_VERSION_URL="$REMOTE_BASE_URL/version"
+REMOTE_SCRIPT_URL="$REMOTE_BASE_URL/termux-qemu-tool.sh"
+
+# 兼容 v1 的退出码
+EXIT_OK=0
+EXIT_USER_CANCEL=1
+EXIT_MISS_DEPEND=2
+EXIT_FILE_MISS=3
+EXIT_FILE_CORRUPT=4
+EXIT_QEMU_FAIL=5
+EXIT_INVALID_PARAM=6
+
+# 运行期全局状态（不会写入配置文件）
+OS_KIND="linux"
+OS_LABEL="Linux"
+HOST_ARCH="x86_64"
+UI_TOOL="none"
+UI_RESULT=""
+BACKTITLE="$APP_NAME v$APP_VERSION"
+CMD=()
+BUILD_ERROR=""
+BUILD_ERROR_CODE=0
+BUILD_WARNING=""
+RESOLVED_ACCEL=""
+RESOLVED_GPU=""
+UEFI_ACTIVE=0
+UEFI_CODE_ACTIVE=""
+UEFI_VARS_ACTIVE=""
+FW_DIRS=()
+AUTO_FW_CODE=""
+AUTO_FW_VARS=""
+NO_CLEAR="${NO_CLEAR:-0}"
+
+# 所有会被写入配置方案的字段。顺序即配置文件顺序。
+CONFIG_KEYS=(
+    TARGET_ARCH MACHINE CPU
+    SMP SMP_SOCKETS SMP_CORES SMP_THREADS SMP_MAX
+    MEM BALLOON_ENABLED ACCEL
+    UEFI_ENABLED FW_CODE FW_VARS
+    HDA DISK_IF DISK_FORMAT CDROM FLOPPY
+    BOOT_ORDER BOOT_MENU
+    GPU DISPLAY_MODE DISPLAY_FULLSCREEN DISPLAY_GL
+    VNC_LISTEN_ADDR VNC_DISPLAY VNC_PASSWD
+    SPICE_LISTEN_ADDR SPICE_PORT SPICE_PASSWD
+    SOUND_DEV AUDIO_DRIVER KEYBOARD
+    NET_MODE NIC_MODEL NET_MAC NET_HOSTNAME
+    NET_DNS_MAIN
+    SSH_FORWARD_ADDR SSH_FORWARD_PORT NET_EXTRA_HOSTFWD
+    TAP_IF BRIDGE_NAME SOCKET_NET_PORT
+    SHARE_DIR SHARE_TAG SHARE_READONLY SHARE_SECURITY
+    RNG_ENABLED USB_ENABLED USB_TABLET USB_KBD
+    RTC_BASE VM_NAME VM_UUID
+    KERNEL INITRD APPEND DTB
+    QEMU_BIN SERIAL_MODE START_BACKGROUND EXTRA_ARGS
+)
+
+reset_defaults() {
+    TARGET_ARCH="x86_64"
+    MACHINE="pc"
+    CPU="auto"
+    SMP="2"
+    SMP_SOCKETS="1"
+    SMP_CORES="2"
+    SMP_THREADS="1"
+    SMP_MAX="0"
+    MEM="2048"
+    BALLOON_ENABLED="0"
+    ACCEL="auto"
+
+    UEFI_ENABLED="auto"
+    FW_CODE=""
+    FW_VARS=""
+
+    HDA=""
+    EXTRA_DISKS=()
+    DISK_IF="virtio"
+    DISK_FORMAT="auto"
+    CDROM=""
+    FLOPPY=""
+    BOOT_ORDER="auto"
+    BOOT_MENU="0"
+
+    GPU="auto"
+    DISPLAY_MODE="vnc"
+    DISPLAY_FULLSCREEN="0"
+    DISPLAY_GL="0"
+    VNC_LISTEN_ADDR="127.0.0.1"
+    VNC_DISPLAY="0"
+    VNC_PASSWD=""
+    SPICE_LISTEN_ADDR="127.0.0.1"
+    SPICE_PORT="5930"
+    SPICE_PASSWD=""
+
+    SOUND_DEV="none"
+    AUDIO_DRIVER="none"
+    KEYBOARD="en-us"
+
+    NET_MODE="user"
+    NIC_MODEL="virtio-net-pci"
+    NET_MAC=""
+    NET_HOSTNAME="qemu-vm"
+    NET_DNS_MAIN="223.5.5.5"
+    SSH_FORWARD_ADDR="127.0.0.1"
+    SSH_FORWARD_PORT="2222"
+    NET_EXTRA_HOSTFWD=""
+    TAP_IF="tap0"
+    BRIDGE_NAME="br0"
+    SOCKET_NET_PORT="1234"
+
+    SHARE_DIR=""
+    SHARE_TAG="share"
+    SHARE_READONLY="0"
+    SHARE_SECURITY="mapped-xattr"
+
+    RNG_ENABLED="0"
+    USB_ENABLED="1"
+    USB_TABLET="1"
+    USB_KBD="1"
+    RTC_BASE="utc"
+
+    VM_NAME=""
+    VM_UUID=""
+    KERNEL=""
+    INITRD=""
+    APPEND=""
+    DTB=""
+    QEMU_BIN=""
+    SERIAL_MODE="auto"
+    START_BACKGROUND="0"
+    EXTRA_ARGS=""
+}
+
+# 这些路径在 detect_platform / init_paths 中最终确定；先给出安全默认值。
+HOME="${HOME:-.}"
+CONF_DIR="$HOME/config"
+PROFILE_DIR="$HOME/.config/termux-qemu-tool/profiles"
+RUNTIME_DIR="$HOME/.local/state/termux-qemu-tool"
+GLOBAL_LOG="$HOME/qemu-run.log"
+DEFAULT_VM_ROOT="$HOME/qemu"
+STORAGE_ROOT="$HOME"
+
+CURRENT_PROFILE="default"
+reset_defaults
